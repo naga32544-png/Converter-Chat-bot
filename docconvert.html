@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DocConvert — AI Document Converter</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔄</text></svg>" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #04070f;
+    --surface:   #080e1c;
+    --surface2:  #0c1425;
+    --border:    rgba(255,255,255,0.07);
+    --teal:      #2dd4bf;
+    --teal-dim:  #0d9488;
+    --blue:      #38bdf8;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --dimmer:    #1e293b;
+  }
+
+  html, body, #root { height: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    overflow: hidden;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 3px; height: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(45,212,191,0.25); border-radius: 2px; }
+
+  /* Animations */
+  @keyframes bounceUp {
+    0%,80%,100% { transform:translateY(0); opacity:.45; }
+    40%          { transform:translateY(-7px); opacity:1; }
+  }
+  @keyframes fadeIn {
+    from { opacity:0; transform:translateY(12px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes shimmer {
+    0%   { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; }
+    50%      { opacity:.4; }
+  }
+  @keyframes glow {
+    0%,100% { box-shadow: 0 0 8px rgba(45,212,191,0.3); }
+    50%      { box-shadow: 0 0 20px rgba(45,212,191,0.7); }
+  }
+  @keyframes slideInLeft {
+    from { opacity:0; transform:translateX(-16px); }
+    to   { opacity:1; transform:translateX(0); }
+  }
+  @keyframes slideInRight {
+    from { opacity:0; transform:translateX(16px); }
+    to   { opacity:1; transform:translateX(0); }
+  }
+  @keyframes gradFlow {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  /* Grid mesh background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(45,212,191,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,212,191,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* Glow orb */
+  body::after {
+    content: '';
+    position: fixed;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(13,148,136,0.08) 0%, transparent 70%);
+    top: -200px; right: -100px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .app-shell {
+    position: relative; z-index: 1;
+    display: flex; height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ─────────────────────────────────── */
+  .sidebar {
+    width: 260px;
+    background: rgba(4,7,15,0.97);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    transition: width 0.3s ease, opacity 0.3s ease;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .sidebar.collapsed { width: 0; opacity: 0; }
+
+  .sidebar-inner {
+    width: 260px; min-width: 260px;
+    padding: 20px 14px;
+    display: flex; flex-direction: column;
+    height: 100%; overflow: hidden;
+  }
+
+  .logo-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 24px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: linear-gradient(135deg, #0d9488, #0369a1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+    animation: glow 3s ease-in-out infinite;
+  }
+  .logo-text { line-height: 1.2; }
+  .logo-name {
+    font-size: 16px; font-weight: 800; color: #f1f5f9;
+    letter-spacing: -0.02em;
+  }
+  .logo-sub {
+    font-size: 9px; color: var(--muted);
+    letter-spacing: 0.12em; text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .new-btn {
+    width: 100%; padding: 9px 14px;
+    background: linear-gradient(135deg, rgba(13,148,136,0.2), rgba(3,105,161,0.2));
+    border: 1px solid rgba(45,212,191,0.2);
+    border-radius: 10px; color: var(--teal);
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: all 0.2s;
+    letter-spacing: 0.01em;
+  }
+  .new-btn:hover {
+    background: linear-gradient(135deg, rgba(13,148,136,0.35), rgba(3,105,161,0.3));
+    border-color: rgba(45,212,191,0.5);
+    transform: translateY(-1px);
+  }
+
+  .section-label {
+    font-size: 9px; font-weight: 700;
+    color: #1e293b; letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 18px 4px 8px;
+    border-top: 1px solid var(--border);
+    margin-top: 16px;
+  }
+
+  .history-list { overflow-y: auto; flex: 1; }
+
+  .hist-item {
+    width: 100%; text-align: left;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid transparent;
+    border-radius: 8px; padding: 9px 11px;
+    cursor: pointer; color: var(--muted);
+    font-size: 12px; font-family: 'Syne', sans-serif;
+    transition: all 0.15s; margin-bottom: 5px;
+    animation: slideInLeft 0.3s ease;
+  }
+  .hist-item:hover {
+    background: rgba(45,212,191,0.07);
+    border-color: rgba(45,212,191,0.15);
+    color: var(--text);
+  }
+  .hist-name { font-weight: 600; color: #cbd5e1; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-meta { font-size: 10px; color: var(--muted); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+
+  /* Supported formats footer */
+  .formats-footer {
+    margin-top: auto; padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .formats-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 5px; margin-top: 8px;
+  }
+  .fmt-chip {
+    padding: 5px 8px; border-radius: 6px;
+    font-size: 10px; font-family: 'JetBrains Mono', monospace;
+    font-weight: 600; text-align: center;
+    border: 1px solid;
+  }
+
+  /* ── Header ──────────────────────────────────── */
+  .header {
+    height: 54px;
+    background: rgba(4,7,15,0.9);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 18px; flex-shrink: 0;
+  }
+  .toggle-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 18px; padding: 4px 6px;
+    border-radius: 6px; transition: background 0.2s, color 0.2s;
+    line-height: 1;
+  }
+  .toggle-btn:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+  .online-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 7px #22c55e;
+    animation: pulse 2s infinite;
+  }
+  .header-status { color: var(--muted); font-size: 12px; }
+  .header-badges { margin-left: auto; display: flex; gap: 6px; }
+  .hbadge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; font-weight: 600;
+    padding: 3px 7px; border-radius: 4px;
+    border: 1px solid rgba(13,148,136,0.3);
+    color: var(--teal-dim); background: rgba(13,148,136,0.08);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Chat area ───────────────────────────────── */
+  .chat-main { flex:1; display:flex; flex-direction:column; min-width:0; position:relative; }
+
+  .chat-scroll {
+    flex: 1; overflow-y: auto;
+    padding: 28px 20px 16px;
+    position: relative;
+  }
+
+  /* Drop overlay */
+  .drop-overlay {
+    position: absolute; inset: 0; z-index: 40;
+    background: rgba(13,148,136,0.12);
+    border: 2px dashed var(--teal);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+  }
+  .drop-text { text-align: center; }
+  .drop-text p:first-child { font-size: 56px; margin-bottom: 10px; }
+  .drop-text p:last-child {
+    color: var(--teal); font-weight: 800; font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  /* Empty state */
+  .empty-state {
+    height: 100%; display: flex;
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; opacity: 0.35;
+  }
+  .empty-icon { font-size: 72px; filter: grayscale(0.3); }
+  .empty-text { color: var(--muted); font-size: 15px; font-weight: 500; }
+  .empty-hint { font-size: 12px; color: #1e293b; font-family: 'JetBrains Mono', monospace; }
+
+  /* ── Bubbles ─────────────────────────────────── */
+  .bubble-row {
+    display: flex; align-items: flex-start; gap: 10px;
+    margin-bottom: 20px;
+    animation: fadeIn 0.3s ease;
+  }
+  .bubble-row.user { flex-direction: row-reverse; }
+  .bubble-row.user .bubble-row { animation-name: slideInRight; }
+
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; flex-shrink: 0;
+  }
+  .avatar.bot {
+    background: linear-gradient(135deg, #052e2b, #0d9488);
+    border: 1.5px solid rgba(45,212,191,0.4);
+    box-shadow: 0 0 12px rgba(45,212,191,0.2);
+  }
+  .avatar.user {
+    background: linear-gradient(135deg, #1e293b, #1e3a5f);
+    border: 1.5px solid rgba(56,189,248,0.35);
+  }
+
+  .bubble {
+    max-width: 75%; border-radius: 18px;
+    padding: 13px 16px;
+    backdrop-filter: blur(12px);
+    position: relative;
+  }
+  .bubble.bot {
+    background: rgba(8,14,28,0.95);
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px;
+  }
+  .bubble.user {
+    background: linear-gradient(135deg, rgba(14,30,60,0.9), rgba(3,56,101,0.7));
+    border: 1px solid rgba(56,189,248,0.18);
+    border-top-right-radius: 4px;
+  }
+
+  .bubble-text {
+    font-size: 14px; line-height: 1.65;
+    color: var(--text); white-space: pre-wrap;
+    font-family: 'Syne', sans-serif;
+  }
+  .bubble-time {
+    font-size: 9px; color: #1e293b;
+    font-family: 'JetBrains Mono', monospace;
+    margin-top: 7px; text-align: right;
+    letter-spacing: 0.04em;
+  }
+
+  /* Typing dots */
+  .typing-dots { display:flex; gap:5px; padding:4px 2px; align-items:center; }
+  .typing-dot {
+    width:7px; height:7px; border-radius:50%;
+    background: var(--teal);
+    animation: bounceUp 1.2s infinite;
+  }
+
+  /* File pill */
+  .file-pill {
+    display: inline-flex; align-items: center; gap: 9px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 9px; padding: 7px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; max-width: 100%;
+    word-break: break-all; margin-top: 6px;
+  }
+  .pill-icon { font-size: 18px; flex-shrink: 0; }
+  .pill-name { color: var(--text); font-weight: 500; }
+  .pill-size { color: var(--muted); font-size: 10px; margin-left: 6px; }
+  .pill-badge {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.08em;
+    padding: 2px 7px; border-radius: 4px; margin-left: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Target picker */
+  .targets-wrap { margin-top: 10px; }
+  .targets-label { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .targets-row { display:flex; flex-wrap:wrap; gap:8px; }
+  .target-btn {
+    background: linear-gradient(135deg, rgba(13,148,136,0.2), rgba(3,105,161,0.15));
+    color: var(--teal); border: 1px solid rgba(45,212,191,0.3);
+    border-radius: 9px; padding: 8px 16px;
+    cursor: pointer; font-weight: 700; font-size: 13px;
+    font-family: 'Syne', sans-serif;
+    transition: all 0.2s; letter-spacing: 0.01em;
+  }
+  .target-btn:hover {
+    background: linear-gradient(135deg, rgba(13,148,136,0.45), rgba(3,105,161,0.35));
+    border-color: var(--teal);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(45,212,191,0.2);
+  }
+
+  /* Progress */
+  .progress-wrap { margin-top: 8px; }
+  .progress-label { color: var(--muted); font-size: 11px; margin-bottom: 5px; font-family: 'JetBrains Mono', monospace; }
+  .progress-bar {
+    height: 4px; background: rgba(255,255,255,0.06);
+    border-radius: 2px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #0d9488, #38bdf8, #2dd4bf);
+    background-size: 200% 100%;
+    border-radius: 2px;
+    transition: width 0.4s ease;
+    animation: gradFlow 2s ease infinite;
+  }
+
+  /* Download card */
+  .dl-card {
+    margin-top: 12px;
+    background: linear-gradient(135deg, rgba(13,148,136,0.12), rgba(3,105,161,0.08));
+    border: 1px solid rgba(45,212,191,0.25);
+    border-radius: 12px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .dl-icon { font-size: 28px; flex-shrink: 0; }
+  .dl-info { flex: 1; min-width: 0; }
+  .dl-filename {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--text);
+    word-break: break-all; font-weight: 500;
+  }
+  .dl-size { font-size: 10px; color: var(--muted); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+  .dl-btn {
+    background: linear-gradient(135deg, #0d9488, #0369a1);
+    color: #fff; border: none; border-radius: 9px;
+    padding: 9px 16px; cursor: pointer;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+    white-space: nowrap; flex-shrink: 0;
+    box-shadow: 0 4px 15px rgba(13,148,136,0.35);
+    transition: all 0.2s;
+  }
+  .dl-btn:hover { transform: scale(1.05); box-shadow: 0 6px 22px rgba(13,148,136,0.5); }
+
+  /* Error block */
+  .err-block {
+    background: rgba(239,68,68,0.1);
+    border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 9px; padding: 9px 13px; margin-top: 8px;
+    color: #fca5a5; font-size: 13px;
+  }
+
+  /* ── Input bar ───────────────────────────────── */
+  .input-bar {
+    padding: 12px 18px 18px;
+    background: rgba(4,7,15,0.95);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+    flex-shrink: 0;
+  }
+
+  .upload-zone {
+    border: 1.5px dashed rgba(45,212,191,0.18);
+    border-radius: 11px; padding: 11px 16px;
+    margin-bottom: 10px; cursor: pointer;
+    display: flex; align-items: center; gap: 12px;
+    color: var(--muted); font-size: 13px;
+    transition: all 0.2s;
+    background: rgba(13,148,136,0.03);
+  }
+  .upload-zone:hover {
+    border-color: rgba(45,212,191,0.45);
+    background: rgba(13,148,136,0.09);
+    color: var(--text);
+  }
+  .upload-zone-icon { font-size: 22px; flex-shrink: 0; }
+  .upload-zone-text strong { color: var(--teal); }
+  .upload-zone-limit { margin-left: auto; font-size: 10px; color: #1e293b; font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+
+  .input-row { display:flex; gap:8px; }
+  .text-input {
+    flex: 1; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 11px; padding: 10px 15px;
+    color: var(--text); font-size: 14px;
+    font-family: 'Syne', sans-serif; outline: none;
+    transition: border-color 0.2s;
+  }
+  .text-input::placeholder { color: var(--dimmer); }
+  .text-input:focus { border-color: rgba(45,212,191,0.4); }
+
+  .send-btn {
+    width: 44px; height: 44px; flex-shrink: 0;
+    background: linear-gradient(135deg, #0d9488, #0369a1);
+    border: none; border-radius: 11px;
+    cursor: pointer; font-size: 17px;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .send-btn:hover { transform: scale(1.08); box-shadow: 0 4px 16px rgba(13,148,136,0.5); }
+  .send-btn:disabled { opacity: 0.35; cursor: default; transform: none; }
+
+  /* ── Mobile ──────────────────────────────────── */
+  @media (max-width: 640px) {
+    .sidebar { display: none; }
+    .sidebar.mobile-open { display: flex; position: fixed; z-index: 100; height: 100%; }
+    .header-badges { display: none; }
+    .bubble { max-width: 90%; }
+    .chat-scroll { padding: 16px 12px 10px; }
+    .input-bar { padding: 8px 12px 12px; }
+    .upload-zone-limit { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+/* ── Constants ─────────────────────────────────────────────── */
+const API_BASE = "http://localhost:5000";
+
+const EXT_META = {
+  pdf:  { icon:"📄", color:"#ef4444", bg:"rgba(239,68,68,0.15)",  label:"PDF"   },
+  docx: { icon:"📝", color:"#3b82f6", bg:"rgba(59,130,246,0.15)", label:"DOCX"  },
+  doc:  { icon:"📝", color:"#3b82f6", bg:"rgba(59,130,246,0.15)", label:"DOC"   },
+  xlsx: { icon:"📊", color:"#22c55e", bg:"rgba(34,197,94,0.15)",  label:"XLSX"  },
+  xls:  { icon:"📊", color:"#22c55e", bg:"rgba(34,197,94,0.15)",  label:"XLS"   },
+  jpg:  { icon:"🖼️", color:"#f59e0b", bg:"rgba(245,158,11,0.15)", label:"JPG"   },
+  jpeg: { icon:"🖼️", color:"#f59e0b", bg:"rgba(245,158,11,0.15)", label:"JPEG"  },
+  png:  { icon:"🖼️", color:"#a855f7", bg:"rgba(168,85,247,0.15)", label:"PNG"   },
+  gif:  { icon:"🖼️", color:"#ec4899", bg:"rgba(236,72,153,0.15)", label:"GIF"   },
+  webp: { icon:"🖼️", color:"#06b6d4", bg:"rgba(6,182,212,0.15)",  label:"WEBP"  },
+  txt:  { icon:"📃", color:"#94a3b8", bg:"rgba(148,163,184,0.15)","label":"TXT"  },
+};
+
+const TARGET_LABELS = {
+  pdf:  "PDF Document",
+  docx: "Word (.docx)",
+  txt:  "Plain Text (.txt)",
+};
+
+const FORMAT_CHIPS = [
+  { label:"PDF→DOCX", from:"#ef4444", to:"#3b82f6" },
+  { label:"PDF→TXT",  from:"#ef4444", to:"#94a3b8" },
+  { label:"DOCX→PDF", from:"#3b82f6", to:"#ef4444" },
+  { label:"XLSX→PDF", from:"#22c55e", to:"#ef4444" },
+  { label:"IMG→PDF",  from:"#f59e0b", to:"#ef4444" },
+];
+
+function fmt(bytes) {
+  if (!bytes) return "";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1048576) return (bytes/1024).toFixed(1) + " KB";
+  return (bytes/1048576).toFixed(2) + " MB";
+}
+function nowTime() {
+  return new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
+}
+function extOf(name="") { return name.split(".").pop().toLowerCase(); }
+
+/* ── Sub-components ────────────────────────────────────────── */
+
+function TypingDots() {
+  return (
+    <div className="typing-dots">
+      {[0,1,2].map(i => (
+        <span key={i} className="typing-dot"
+          style={{ animationDelay: `${i*0.18}s` }} />
+      ))}
+    </div>
+  );
+}
+
+function FilePill({ name, size, ext }) {
+  const m = EXT_META[ext] || { icon:"📎", color:"#94a3b8", bg:"rgba(148,163,184,0.15)", label: (ext||"?").toUpperCase() };
+  return (
+    <div className="file-pill">
+      <span className="pill-icon">{m.icon}</span>
+      <span className="pill-name">{name}</span>
+      {size > 0 && <span className="pill-size">{fmt(size)}</span>}
+      <span className="pill-badge" style={{ background: m.bg, color: m.color }}>{m.label}</span>
+    </div>
+  );
+}
+
+function TargetPicker({ targets, onPick }) {
+  return (
+    <div className="targets-wrap">
+      <p className="targets-label">Choose output format:</p>
+      <div className="targets-row">
+        {targets.map(t => (
+          <button key={t} className="target-btn" onClick={() => onPick(t)}>
+            → {TARGET_LABELS[t] || t.toUpperCase()}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProgressBubble({ pct, label }) {
+  return (
+    <div className="progress-wrap">
+      <p className="progress-label">⚙ {label} — {pct}%</p>
+      <div className="progress-bar">
+        <div className="progress-fill" style={{ width: pct + "%" }} />
+      </div>
+    </div>
+  );
+}
+
+function DownloadCard({ filename, size, downloadUrl }) {
+  const ext  = extOf(filename);
+  const m    = EXT_META[ext] || { icon:"📎" };
+  const href = API_BASE + downloadUrl;
+  return (
+    <div className="dl-card">
+      <span className="dl-icon">{m.icon}</span>
+      <div className="dl-info">
+        <p className="dl-filename">{filename}</p>
+        {size > 0 && <p className="dl-size">{fmt(size)}</p>}
+      </div>
+      <a href={href} download={filename} style={{ textDecoration:"none" }}>
+        <button className="dl-btn">↓ Download</button>
+      </a>
+    </div>
+  );
+}
+
+function Bubble({ msg }) {
+  const isUser = msg.role === "user";
+  return (
+    <div className={`bubble-row ${isUser ? "user" : "bot"}`}>
+      <div className={`avatar ${isUser ? "user" : "bot"}`}>
+        {isUser ? "👤" : "🤖"}
+      </div>
+      <div className={`bubble ${isUser ? "user" : "bot"}`}>
+        {msg.typing && <TypingDots />}
+
+        {!msg.typing && msg.text && (
+          <p className="bubble-text">{msg.text}</p>
+        )}
+
+        {msg.file && (
+          <FilePill
+            name={msg.file.original || msg.file.filename || "file"}
+            size={msg.file.size || 0}
+            ext={msg.file.ext || extOf(msg.file.original || "")}
+          />
+        )}
+
+        {msg.targets && msg.onPick && (
+          <TargetPicker targets={msg.targets} onPick={msg.onPick} />
+        )}
+
+        {msg.progress !== undefined && (
+          <ProgressBubble pct={msg.progress} label={msg.progressLabel || "Converting"} />
+        )}
+
+        {msg.download && (
+          <DownloadCard
+            filename={msg.download.filename}
+            size={msg.download.size}
+            downloadUrl={msg.download.url}
+          />
+        )}
+
+        {msg.error && (
+          <div className="err-block">⚠ {msg.error}</div>
+        )}
+
+        <p className="bubble-time">{msg.time}</p>
+      </div>
+    </div>
+  );
+}
+
+function HistoryItem({ entry }) {
+  const m = EXT_META[entry.from] || { icon:"📎" };
+  const t = EXT_META[entry.target] || { icon:"📄" };
+  return (
+    <button className="hist-item">
+      <p className="hist-name">{m.icon} {entry.original}</p>
+      <p className="hist-meta">→ {entry.target?.toUpperCase()} · {entry.time}</p>
+    </button>
+  );
+}
+
+/* ── Main App ───────────────────────────────────────────────── */
+function App() {
+  const [messages,  setMessages]  = useState([]);
+  const [history,   setHistory]   = useState([]);
+  const [dragging,  setDragging]  = useState(false);
+  const [inputText, setInput]     = useState("");
+  const [busy,      setBusy]      = useState(false);
+  const [sidebar,   setSidebar]   = useState(true);
+
+  const fileRef   = useRef(null);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior:"smooth" });
+  }, [messages]);
+
+  /* Greeting */
+  useEffect(() => {
+    setTimeout(() => {
+      pushBot({
+        text: "👋 Welcome to DocConvert!\n\nI can convert your documents between formats. Just drop a file or click the upload area below.\n\nSupported:\n• PDF → Word, Text\n• Word → PDF\n• Excel → PDF\n• Images (JPG, PNG) → PDF",
+      });
+    }, 400);
+  }, []);
+
+  /* Helpers */
+  const pushMsg = (msg) =>
+    setMessages(prev => [...prev, { id: crypto.randomUUID(), time: nowTime(), ...msg }]);
+
+  const pushBot  = (m) => pushMsg({ role:"bot",  ...m });
+  const pushUser = (m) => pushMsg({ role:"user", ...m });
+
+  const patchLastBot = (patch) =>
+    setMessages(prev => {
+      const copy = [...prev];
+      for (let i = copy.length-1; i >= 0; i--) {
+        if (copy[i].role === "bot") { copy[i] = { ...copy[i], ...patch }; break; }
+      }
+      return copy;
+    });
+
+  /* Upload */
+  const handleFile = useCallback(async (file) => {
+    if (busy) return;
+    setBusy(true);
+
+    pushUser({
+      text: "Here's my file:",
+      file: { original: file.name, size: file.size, ext: extOf(file.name) },
+    });
+
+    pushBot({ typing: true });
+
+    const form = new FormData();
+    form.append("file", file);
+
+    let data;
+    try {
+      const r = await fetch(`${API_BASE}/upload`, { method:"POST", body:form });
+      data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Upload failed");
+    } catch (err) {
+      patchLastBot({ typing:false, error: err.message });
+      setBusy(false);
+      return;
+    }
+
+    if (!data.targets?.length) {
+      patchLastBot({
+        typing: false,
+        text: `I received your ${(data.ext||"").toUpperCase()} file but no conversions are available for it. Try PDF, DOCX, XLSX, or an image file.`,
+      });
+      setBusy(false);
+      return;
+    }
+
+    patchLastBot({
+      typing: false,
+      text: `File received ✅\n${file.name}  (${fmt(file.size)})\n\nWhat format would you like?`,
+      file: data,
+      targets: data.targets,
+      onPick: (target) => handleConvert(data, target),
+    });
+
+    setBusy(false);
+  }, [busy]);
+
+  /* Convert */
+  const handleConvert = useCallback(async (uploadData, target) => {
+    /* Freeze target picker */
+    setMessages(prev => {
+      const copy = [...prev];
+      for (let i = copy.length-1; i >= 0; i--) {
+        if (copy[i].role === "bot" && copy[i].targets) {
+          copy[i] = { ...copy[i], targets:null, onPick:null };
+          break;
+        }
+      }
+      return copy;
+    });
+
+    pushUser({ text: `Convert to ${target.toUpperCase()} please!` });
+    pushBot({ progress: 0, progressLabel:"Starting" });
+
+    /* Animated progress ticker */
+    let pct = 0;
+    const steps = [
+      [15, "Analysing file"],
+      [40, "Processing"],
+      [70, "Converting"],
+      [88, "Finalising"],
+    ];
+    let stepIdx = 0;
+    const ticker = setInterval(() => {
+      pct = Math.min(pct + Math.random()*10 + 3, 88);
+      const label = steps.find(([v]) => pct < v)?.[1] || "Finalising";
+      patchLastBot({ progress: Math.round(pct), progressLabel: label });
+    }, 380);
+
+    let conv;
+    try {
+      const r = await fetch(`${API_BASE}/convert`, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ filename: uploadData.filename, target }),
+      });
+      conv = await r.json();
+      if (!r.ok) throw new Error(conv.error || "Conversion failed");
+    } catch (err) {
+      clearInterval(ticker);
+      patchLastBot({ progress:undefined, error: err.message });
+      return;
+    }
+
+    clearInterval(ticker);
+
+    patchLastBot({
+      text: "✅ Conversion complete! Your file is ready to download.",
+      progress: undefined,
+      download: {
+        filename: conv.converted_filename,
+        size:     conv.size,
+        url:      conv.download_url,
+      },
+    });
+
+    setHistory(prev => [{
+      original: uploadData.original,
+      from:     uploadData.ext,
+      target,
+      time:     nowTime(),
+    }, ...prev.slice(0, 24)]);
+  }, []);
+
+  /* Drag & drop */
+  const onDragOver  = (e) => { e.preventDefault(); setDragging(true);  };
+  const onDragLeave = ()  => setDragging(false);
+  const onDrop      = (e) => {
+    e.preventDefault(); setDragging(false);
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  };
+
+  /* Text send */
+  const sendText = () => {
+    const t = inputText.trim();
+    if (!t) return;
+    pushUser({ text: t });
+    setInput("");
+    setTimeout(() => {
+      pushBot({
+        text:"📎 To start a conversion, please upload a file using the area below, or drag & drop one into the chat.",
+      });
+    }, 600);
+  };
+
+  /* New chat */
+  const newChat = () => {
+    setMessages([]);
+    setTimeout(() => pushBot({
+      text:"Ready for a new conversion! Upload or drag & drop your file.",
+    }), 120);
+  };
+
+  return (
+    <div className="app-shell">
+
+      {/* ── Sidebar ── */}
+      <aside className={`sidebar ${sidebar ? "" : "collapsed"}`}>
+        <div className="sidebar-inner">
+          <div className="logo-row">
+            <div className="logo-icon">🔄</div>
+            <div className="logo-text">
+              <p className="logo-name">DocConvert</p>
+              <p className="logo-sub">AI Converter</p>
+            </div>
+          </div>
+
+          <button className="new-btn" onClick={newChat}>+ New Conversion</button>
+
+          <p className="section-label">Recent Conversions</p>
+
+          <div className="history-list">
+            {history.length === 0
+              ? <p style={{ color:"#1e293b", fontSize:11, padding:"6px 4px", fontFamily:"'JetBrains Mono',monospace" }}>No conversions yet</p>
+              : history.map((h,i) => <HistoryItem key={i} entry={h} />)
+            }
+          </div>
+
+          <div className="formats-footer">
+            <p className="section-label" style={{ marginTop:0, paddingTop:0, border:"none" }}>Supported</p>
+            <div className="formats-grid">
+              {FORMAT_CHIPS.map(c => (
+                <span key={c.label} className="fmt-chip"
+                  style={{
+                    color: c.from,
+                    borderColor: c.from + "44",
+                    background: c.from + "11",
+                    fontSize: 9,
+                  }}>
+                  {c.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* ── Main ── */}
+      <div className="chat-main">
+
+        {/* Header */}
+        <header className="header">
+          <button className="toggle-btn" onClick={() => setSidebar(s=>!s)} title="Toggle sidebar">
+            ☰
+          </button>
+          <div className="online-dot" />
+          <span className="header-status">
+            DocConvert · Flask API @ {API_BASE}
+          </span>
+          <div className="header-badges">
+            {["PDF","DOCX","XLSX","IMG"].map(b => (
+              <span key={b} className="hbadge">{b}</span>
+            ))}
+          </div>
+        </header>
+
+        {/* Chat scroll */}
+        <div
+          className="chat-scroll"
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+        >
+          {dragging && (
+            <div className="drop-overlay">
+              <div className="drop-text">
+                <p>📂</p>
+                <p>Drop your file here</p>
+              </div>
+            </div>
+          )}
+
+          {messages.length === 0 && (
+            <div className="empty-state">
+              <span className="empty-icon">🗂️</span>
+              <p className="empty-text">Drop a file to start converting</p>
+              <p className="empty-hint">PDF · DOCX · XLSX · JPG · PNG</p>
+            </div>
+          )}
+
+          {messages.map(m => <Bubble key={m.id} msg={m} />)}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Input bar */}
+        <div className="input-bar">
+          {/* Upload zone */}
+          <div
+            className="upload-zone"
+            onClick={() => fileRef.current?.click()}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={onDrop}
+          >
+            <span className="upload-zone-icon">📎</span>
+            <span className="upload-zone-text">
+              <strong>Click to upload</strong> or drag &amp; drop
+              <span style={{ color:"#334155", marginLeft:8, fontFamily:"'JetBrains Mono',monospace", fontSize:11 }}>
+                PDF · DOCX · XLSX · JPG · PNG · TXT
+              </span>
+            </span>
+            <span className="upload-zone-limit">max 20 MB</span>
+          </div>
+
+          <input
+            ref={fileRef}
+            type="file"
+            style={{ display:"none" }}
+            accept=".pdf,.docx,.doc,.xlsx,.xls,.jpg,.jpeg,.png,.gif,.webp,.txt"
+            onChange={e => {
+              const f = e.target.files[0];
+              if (f) handleFile(f);
+              e.target.value = "";
+            }}
+          />
+
+          {/* Text row */}
+          <div className="input-row">
+            <input
+              className="text-input"
+              value={inputText}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && sendText()}
+              placeholder="Type a message or ask a question…"
+            />
+            <button
+              className="send-btn"
+              onClick={sendText}
+              disabled={!inputText.trim()}
+            >
+              ➤
+            </button>
+          </div>
+        </div>
+
+      </div>{/* chat-main */}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
